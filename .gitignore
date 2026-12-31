@@ -1,0 +1,12 @@
+# Ce dépôt est public : seulement du code. Aucune vidéo, aucun son, aucune prise.
+*.mp4
+*.mov
+*.m4v
+*.webm
+*.wav
+*.mp3
+*.flac
+*.zip
+*.jpg
+*.jpeg
+.DS_Store

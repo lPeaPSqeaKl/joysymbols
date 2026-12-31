@@ -1,0 +1,20 @@
+# Quand la version de manifest.json change, publie les fichiers que BRAT installe.
+name: Version pour BRAT
+on:
+  push:
+    branches: [main]
+    paths: [manifest.json, main.js, .github/workflows/version.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(jq -r .version manifest.json)
+          if gh release view "$v" >/dev/null 2>&1; then echo "La version $v existe déjà."; exit 0; fi
+          gh release create "$v" manifest.json main.js --title "$v" --notes "JoySymbols $v"

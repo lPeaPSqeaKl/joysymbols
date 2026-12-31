@@ -1,0 +1,10 @@
+{
+  "id": "joysymbols",
+  "name": "JoySymbols",
+  "version": "1.0.0",
+  "minAppVersion": "1.4.0",
+  "description": "Ouvre JoySymbols dans le navigateur : des couleurs d'une vidéo deviennent des symboles.",
+  "author": "chopivskyi.music",
+  "authorUrl": "https://www.instagram.com/chopivskyi.music/",
+  "isDesktopOnly": false
+}
