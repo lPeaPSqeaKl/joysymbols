@@ -3,7 +3,6 @@ name: Version pour BRAT
 on:
   push:
     branches: [main]
-    paths: [manifest.json, main.js, .github/workflows/version.yml]
   workflow_dispatch:
 permissions:
   contents: write
