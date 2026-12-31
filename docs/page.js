@@ -7,7 +7,7 @@ const TEINTES = { chaud: ['WARM', '#c9a469', 'Le bois, le beige, les lumières c
 const EN_PLUS = [{ nom: 'vert', de: 72, a: 165, bord: 10, saturation: .2, saturation_bord: .1, lumiere: .16, lumiere_bord: .08 }, { nom: 'violet', de: 250, a: 335, bord: 10, saturation: .2, saturation_bord: .1, lumiere: .16, lumiere_bord: .08 }];
 const TAILLES = ['6x11', '8x14', '10x18', '13x23', '16x29'], THEMES = ['#aee950', '#ffa140', '#5cccf2', '#c299ff'];
 const FADERS = [['presence', 'PRESENCE', 100, 'La lumière des symboles par rapport à l\'image.', v => v + ' %'], ['quantite', 'AMOUNT', 100, 'La surface qui devient symbole.', v => v + ' %'], ['taille', 'SIZE', 4, 'La grandeur des symboles.', v => 'x' + (v + 1)], ['mouvement', 'MOTION', 100, 'À gauche les symboles sont figés, à droite ils changent souvent.', v => v ? v + ' %' : 'STILL']];
-const DEPART = { niveau: 'doux', presence: 50, quantite: 50, taille: 2, mouvement: 50, teintes: { chaud: 1, jaune: 1, rouge: 1, bleu: 1 }, ajoutees: [], facon: 'pistes', liens: [], accent: -1 };
+const DEPART = { niveau: 'doux', presence: 50, quantite: 50, taille: 2, mouvement: 50, teintes: { chaud: 1, jaune: 1, rouge: 1, bleu: 1 }, ajoutees: [], facon: 'pistes', liens: [], accent: -1, montre: { noms: 1, cle: 1, bpm: 1 } };
 
 // ---------- les réglages, gardés sur l'appareil ----------
 const lire = (k, d) => { try { return JSON.parse(localStorage.getItem('joysymbols.' + k)) ?? d; } catch { return d; } }, garder = (k, v) => { try { localStorage.setItem('joysymbols.' + k, JSON.stringify(v)); } catch { /* navigation privée */ } };
@@ -51,12 +51,16 @@ for (const [n, nom, aide] of FACONS) { const b = bouton(nom, aide, () => { if (n
 const couleursOuvertes = () => [...Object.keys(TEINTES).filter(n => R.teintes[n]), ...R.ajoutees.map((t, i) => t.oui ? 'mine' + i : null).filter(Boolean)], nomCouleur = c => TEINTES[c]?.[0] ?? 'MINE ' + (+c.slice(4) + 1);
 const lienDe = k => { const o = couleursOuvertes(); return R.liens[k] === '' || o.includes(R.liens[k]) ? R.liens[k] : o[k % o.length] ?? ''; };
 const facon = v => !v?.f ? 'anneaux' : R.facon === 'anneaux' && v.large ? 'pistes' : R.facon;
-function musique(v = ici) { const p = v?.prise; return p ? { prise: p, facon: facon(v), liens: p.noms.map((_, k) => lienDe(k)), accent: R.accent < p.noms.length ? R.accent : -1 } : null; }
+function musique(v = ici) { const p = v?.prise; return p ? { prise: p, facon: facon(v), liens: p.noms.map((_, k) => lienDe(k)), accent: R.accent < p.noms.length ? R.accent : -1, montre: R.montre } : null; }
+const MOTS = [['noms', 'NAMES', 'Le nom de chaque piste. Il s\'éclaire quand la piste joue.'], ['cle', 'KEY', 'La tonalité notée par JoyMix. « probably » veut dire que JoyMix l\'a seulement entendue.'], ['bpm', 'BPM', 'Le tempo, qui suit les changements pendant la prise.'], ['mesure', 'BAR', 'La mesure en cours. Il faut des repères de mesures dans la prise (BAR MARKS, JoyMix 1.10).'], ['titre', 'TITLE', 'Le nom de la prise et sa date.'], ['qui', 'MUSICIANS', 'Qui joue chaque piste. Demande-leur avant de publier.']];
+for (const [n, nom, aide] of MOTS) { const b = bouton(nom, aide, () => changer({ montre: { ...R.montre, [n]: R.montre[n] ? 0 : 1 } })); b.className = 'choix'; b.dataset.n = n; $('montre').append(b); }
 let dessineM = '';
 function montrerMusique() {
-  const p = ici?.prise; document.querySelector('aside').classList.toggle('prise', !!seule()); $('musique').hidden = !p; if (!p) return; $('nomprise').textContent = p.nom + (p.tempo ? `, ${p.tempo} BPM` : ''); $('calage').hidden = !ici.f; const s = ici.decalage ?? 0;
+  const p = ici?.prise; document.querySelector('aside').classList.toggle('prise', !!seule()); $('musique').hidden = !p; if (!p) return; const v = p.pas.flatMap(x => [x.a, x.b]), bas = Math.min(...v), haut = Math.max(...v); $('nomprise').textContent = [p.nom, v.length ? (bas === haut ? bas : bas + ' à ' + haut) + ' BPM' : '', p.cle].filter(Boolean).join(', ');
+  for (const b of $('montre').children) { b.ariaPressed = !!R.montre[b.dataset.n]; b.disabled = { cle: !p.cle, bpm: !p.tempo, mesure: !p.mesures, qui: !p.qui.some(Boolean), titre: !p.titre }[b.dataset.n] ?? false; } $('calage').hidden = !ici.f; const s = ici.decalage ?? 0;
   $('calagedit').textContent = ici.calage === 'cours' ? 'Je compare les deux sons...' : `La vidéo commence ${s < 0 ? 'avant la prise, de' : 'à'} ${mmss(Math.abs(s))}.${String(Math.round(Math.abs(s) % 1 * 1000) % 1000).padStart(3, '0')} ${s < 0 ? '' : 'dans la prise'}. ` + ({ sur: 'Calage trouvé.', doute: 'À vérifier à l\'oreille.', boucle: `La musique se répète, ${ici.lieux?.length} endroits se ressemblent : MATCH essaie le suivant.`, rate: 'Pas trouvé : règle-le à la main.', main: 'Réglé à la main.', autre: `Endroit possible ${(ici.lieu ?? 0) + 1} sur ${ici.lieux?.length}.` }[ici.calage] ?? '');
   for (const b of $('facons').children) { b.ariaPressed = b.dataset.n === facon(ici); b.disabled = !ici.f && b.dataset.n !== 'anneaux'; }
+  const dans = p.moments.filter(m => !ici.f || (m.t >= s && m.t < s + (video.duration || 0))); $('moments').hidden = !dans.length; $('moments').lastElementChild.replaceChildren(...dans.slice(0, 12).map(m => bouton(m.nom.toUpperCase() + ' ' + mmss(m.t - (ici.f ? s : 0)), 'Va à ce moment, puis START HERE pour commencer la vidéo là.', () => { horloge().currentTime = m.t - (ici.f ? ici.decalage : 0); neuve = true; })));
   const cle = JSON.stringify([p.nom, p.noms, facon(ici), couleursOuvertes(), R.liens, R.accent]); if (cle === dessineM) return; dessineM = cle;
   $('pistes').replaceChildren(...p.noms.map((nom, k) => {
     const l = document.createElement('div'); l.className = 'piste'; const b = bouton(nom, 'Met cette piste en avant à l\'image. Touche encore pour revenir. Le son ne change pas.', () => changer({ accent: R.accent === k ? -1 : k })); b.className = 'choix'; b.ariaPressed = R.accent === k; b.prepend(pastille(`rgb(${COULEURS_PISTES[k]})`)); l.append(b);
@@ -219,7 +223,7 @@ async function assembler(v, progres) { // une prise, avec ou sans vidéo
       }
     } else for (let i = 0, n = Math.round((t1 - t0) * 30); i < n && !annule; i++) { if (travail.g.isContextLost()) throw new Error('memoire'); travail.dessiner(null, t0 + i / 30); await images.add(i / 30, 1 / 30); progres(i / n); if (i % 15 === 0) await souffler(); }
     if (annule) { await output.cancel(); return null; } images.close(); await poserSon; await output.finalize(); fini = true;
-    return { muet: false, fichier: new File([await sortie.fichier()], nomDe(v).replace(/\.[^.]*$/, '') + (f ? ' - symbols.mp4' : ' - rings.mp4'), { type: 'video/mp4' }), jeter: sortie.jeter };
+    return { muet: false, fichier: new File([await sortie.fichier()], (f ? nomDe(v).replace(/\.[^.]*$/, '') : nomDe(v)).replace(/[\\/:*?"<>|]/g, '-') + (f ? ' - symbols.mp4' : ' - rings.mp4'), { type: 'video/mp4' }), jeter: sortie.jeter };
   } finally { input?.dispose?.(); travail?.g.getExtension('WEBGL_lose_context')?.loseContext(); if (!fini) { await output?.cancel().catch(() => {}); sortie?.jeter(); } }
 }
 async function convertir({ f, debut: t0, fin: t1 }, progres) {

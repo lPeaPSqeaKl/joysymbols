@@ -1,6 +1,6 @@
 // La page fonctionne sans internet. Avec internet, c'est toujours la dernière version qui s'ouvre.
 // Seuls les fichiers de la page passent ici, jamais une vidéo.
-const NOM = 'joysymbols', FICHIERS = ['./', 'style.css', 'donnees.js', 'moteur.js', 'prise.js', 'mediabunny.min.js', 'aac.min.js', 'page.js', 'FiraSansCondensed-Medium.ttf', 'FiraSansCondensed-SemiBold.ttf', 'icone.svg', 'icone.png', 'page.webmanifest'];
+const NOM = 'joysymbols', FICHIERS = ['./', 'style.css', 'donnees.js', 'moteur.js', 'prise.js', 'mediabunny.min.js', 'aac.min.js', 'page.js', 'FiraSansCondensed-Medium.ttf', 'FiraSansCondensed-SemiBold.ttf', 'JetBrainsMono.woff2', 'icone.svg', 'icone.png', 'page.webmanifest'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(NOM).then(c => c.addAll(FICHIERS))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

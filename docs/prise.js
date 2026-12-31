@@ -13,7 +13,18 @@ class Wav {
       if (nom === 'data') { w.debut = i + 8; w.long = Math.floor(Math.min(n || Infinity, f.size - i - 8) / w.bloc); break; }
       i += 8 + n + n % 2; if (i >= f.size) throw new Error('wav');
     }
-    w.duree = w.long / w.hz; return w;
+    w.duree = w.long / w.hz; w.infos = {}; w.reperes = []; try { await w.queue(); } catch { /* sans étiquettes, le son suffit */ } return w;
+  }
+  // Après le son, JoyMix écrit les repères (Mark 1, Bar 5) et qui, quoi, quel tempo, quelle tonalité.
+  async queue() {
+    const d = new DataView(await this.f.slice(this.debut + this.long * this.bloc, this.debut + this.long * this.bloc + 2e6).arrayBuffer()), mot = i => String.fromCharCode(d.getUint8(i), d.getUint8(i + 1), d.getUint8(i + 2), d.getUint8(i + 3)), lire = (a, n) => new TextDecoder('windows-1252').decode(new Uint8Array(d.buffer, a, Math.max(0, n))).replace(/\0.*$/s, '').trim(), ou = {};
+    for (let i = 0; i + 8 <= d.byteLength;) {
+      const nom = mot(i), n = d.getUint32(i + 4, true), fin = Math.min(d.byteLength, i + 8 + n); if (!/^[\w ]{4}$/.test(nom)) { i++; continue; }
+      if (nom === 'cue ') for (let k = i + 12; k + 24 <= fin; k += 24) ou[d.getUint32(k, true)] = d.getUint32(k + 20, true) / this.hz;
+      if (nom === 'LIST') { const genre = mot(i + 8); for (let k = i + 12; k + 8 <= fin;) { const m = mot(k), l = d.getUint32(k + 4, true), z = Math.min(l, fin - k - 8); if (genre === 'INFO') this.infos[m] = lire(k + 8, z); else if (m === 'labl' && ou[d.getUint32(k + 8, true)] !== undefined) this.reperes.push({ t: ou[d.getUint32(k + 8, true)], nom: lire(k + 12, z - 4) }); k += 8 + l + l % 2; } }
+      i += 8 + n + n % 2;
+    }
+    this.reperes.sort((a, b) => a.t - b.t);
   }
   /** Échantillons a à b, voies entrelacées. En dehors du fichier : silence. */
   async lire(a, b) {
@@ -73,11 +84,31 @@ class Prise {
     const p = new Prise(), note = fichiers.find(f => /^TAKE.*\.txt$/i.test(f.name)); let w = fichiers.filter(f => /\.wav$/i.test(f.name) && !/\((with|without) /i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
     const partie = f => f.name.match(/ - part ?(\d+)/i)?.[1]; const parties = [...new Set(w.map(partie).filter(Boolean))]; p.parties = parties.length; if (parties.length > 1) w = w.filter(f => (partie(f) ?? parties[0]) === parties[0]);
     if (!w.length) throw new Error('rien'); const mix = w.find(f => /^00 MIX/i.test(f.name)); p.pistes = (w.length > 1 && mix ? w.filter(f => f !== mix) : w).slice(0, 8); p.trop = w.length - (mix ? 1 : 0) > 8;
-    const texte = note ? await note.text() : ''; p.tempo = +(texte.match(/Tempo in FL:\s*([\d.]+)/)?.[1] ?? 0) || 0; p.nom = texte.replace(/^\uFEFF/, '').split(/\r?\n/)[0].trim() || (mix ?? w[0]).name.replace(/\.wav$/i, ''); p.noms = p.pistes.map(f => f.name.replace(/\.wav$/i, '').replace(/ - part.*$/i, '').replace(/^\d+ /, ''));
-    p.wavs = await Promise.all(p.pistes.map(f => Wav.ouvrir(f))); p.mixes = mix ? [await Wav.ouvrir(mix)] : p.wavs; p.fichierMix = mix ?? (w.length === 1 ? w[0] : null); p.duree = Math.max(...p.mixes.map(x => x.duree)); p.hz = p.mixes[0].hz;
+    const texte = note ? await note.text() : '';  p.noms = p.pistes.map(f => f.name.replace(/\.wav$/i, '').replace(/ - part.*$/i, '').replace(/^\d+ /, ''));
+    p.wavs = await Promise.all(p.pistes.map(f => Wav.ouvrir(f))); p.mixes = mix ? [await Wav.ouvrir(mix)] : p.wavs; p.fichierMix = mix ?? (w.length === 1 ? w[0] : null); p.duree = Math.max(...p.mixes.map(x => x.duree)); p.hz = p.mixes[0].hz; p.apprendre(texte.replace(/^\uFEFF/, ''), (mix ?? w[0]).name);
     p.sons = []; for (let i = 0; i < p.wavs.length; i++) p.sons.push(ecouter(await bandes(mono(p.wavs[i]), p.wavs[i].long, p.wavs[i].hz, q => progres?.((i + q) / (p.wavs.length + 1)))));
     p.brut = await bandes((a, b) => p.lireMono(a, b), Math.round(p.duree * p.hz), p.hz, q => progres?.((p.wavs.length + q) / (p.wavs.length + 1))); return p;
   }
+  /** Tout ce que JoyMix a noté : TAKE.txt d'abord, sinon les étiquettes des WAV. */
+  apprendre(texte, fichier) {
+    const w = this.mixes[0], infos = w.infos, lignes = texte.split(/\r?\n/), sec = x => x.split(':').reduce((a, b) => a * 60 + +b, 0), apres = r => lignes.map(l => l.match(r)?.[1]).find(Boolean)?.trim() ?? '';
+    this.nom = lignes[0].trim() || infos.IPRD || fichier.replace(/\.wav$/i, ''); this.date = this.nom.match(/^\d{4}-\d\d-\d\d/)?.[0] ?? infos.ICRD ?? ''; this.titre = this.nom.replace(/^\d{4}-\d\d-\d\d\s*(\d\dh\d\d)?\s*/, '').replace(/\s*\((KEEP|REC)\)\s*$/, '').trim();
+    // Tonalité : celle dite par les musiciens est sûre, celle entendue par JoyMix est seulement probable.
+    const etiquette = (infos.ICMT ?? '').match(/(probably )?([A-G][#b]? (?:major|minor))( or [A-G][#b]? (?:major|minor))?/), dite = apres(/^Key, said by the players:\s*(.+)/), entendue = (apres(/^Key, heard by JoyMix:\s*(.+)/) || apres(/^Key, found by listening:\s*(.+)/)).replace(/^probably /, '');
+    this.cle = dite || (entendue ? 'probably ' + entendue : etiquette ? (etiquette[1] || etiquette[3] ? 'probably ' : '') + etiquette[2] + (etiquette[3] ?? '') : '');
+    // Tempo : un pas par changement, un glissement a deux valeurs.
+    this.pas = []; for (const l of lignes) { const g = l.match(/^\s+(\d+:\d\d:\d\d)\s+slides from ([\d.]+) to ([\d.]+) BPM, until (\d+:\d\d:\d\d)/), f = l.match(/^\s+(\d+:\d\d:\d\d)\s+([\d.]+) BPM/); if (g) this.pas.push({ t: sec(g[1]), a: +g[2], b: +g[3], fin: sec(g[4]) }); else if (f) this.pas.push({ t: sec(f[1]), a: +f[2], b: +f[2], fin: sec(f[1]) }); }
+    const premier = +(texte.match(/Tempo in FL:\s*([\d.]+)/)?.[1] ?? infos.ICMT?.match(/([\d.]+) (?:to [\d.]+ )?BPM/)?.[1] ?? 0) || 0; if (!this.pas.length && premier) this.pas.push({ t: 0, a: premier, b: premier, fin: 0 }); this.tempo = this.pas[0]?.a ?? 0;
+    // Musiciens : par piste, d'après la liste des fichiers ou l'étiquette du WAV.
+    const joue = {}; for (const l of lignes) { const m = l.match(/^\s+(.+\.wav)(?:\s{2,}\((.*)\))?\s*$/i); if (m) joue[m[1].toLowerCase()] = m[2] ?? ''; } this.qui = this.pistes.map((f, i) => joue[f.name.toLowerCase()] ?? this.wavs[i].infos.IART ?? ''); this.parQui = apres(/^Recorded by:\s*(.+)/) || infos.IENG || '';
+    this.reperes = w.reperes.length ? w.reperes : lignes.map(l => l.match(/^\s+(Mark \d+)\s+(\d+:\d\d:\d\d)/)).filter(Boolean).map(m => ({ nom: m[1], t: sec(m[2]) })); this.moments = this.reperes.flatMap(r => /^Mark/.test(r.nom) ? [r] : (r.nom.match(/\((.*)\)/)?.[1].split(', ') ?? []).map(nom => ({ nom, t: r.t })));
+    // Les temps de la musique à chaque centième de seconde, en suivant les changements de tempo. Une mesure repérée tombe juste sur un premier temps.
+    const n = Math.ceil(this.duree * PAS) + 2, b = this.battements = new Float64Array(n); for (let i = 1; i < n; i++) b[i] = b[i - 1] + (this.bpm(i / PAS) || 90) / 60 / PAS; const mesure = this.reperes.find(r => /^Bar \d/.test(r.nom)); if (mesure) { const x = this.temps(mesure.t), d = (parseInt(mesure.nom.slice(4)) - 1) * 4 - x; for (let i = 0; i < n; i++) b[i] += d; this.mesures = true; }
+  }
+  bpm(t) { let p = this.pas[0]; if (!p) return 0; for (const x of this.pas) if (x.t <= t) p = x; return p.fin > p.t && t < p.fin ? p.a + (p.b - p.a) * Math.max(0, t - p.t) / (p.fin - p.t) : p.b; }
+  /** Nombre de temps joués à la seconde t, et l'inverse. */
+  temps(t) { const b = this.battements, x = t * PAS, i = Math.max(0, Math.min(b.length - 2, Math.floor(x))); return b[i] + (b[i + 1] - b[i]) * (x - i); }
+  seconde(q) { const b = this.battements, n = b.length; if (q <= b[0]) return (q - b[0]) / (b[1] - b[0]) / PAS; let i = 0, j = n - 1; while (j - i > 1) { const m = i + j >> 1; if (b[m] <= q) i = m; else j = m; } return (i + (q - b[i]) / (b[i + 1] - b[i])) / PAS; }
   /** Le son du mix, stéréo entrelacé. Sans fichier MIX : la somme des pistes. */
   async lire(a, b) {
     const n = b - a, s = new Float32Array(n * 2);

@@ -86,6 +86,7 @@ void main() { ivec2 c = ivec2(gl_FragCoord.xy); float h = ((float(c.y) + .5) * f
   if (haut < .035) { o = vec4(0., 0., vrai, 1.); return; } int tour = (int(melange(uint(c.x), uint(c.y), 7u) % 896u) + numero) / 14 % 64, bon = 1; float pres = 1e9;
   for (int i = 1; i < 95; i++) { vec4 x = a * 1.15 - texelFetch(formes, ivec2(i, 0), 0), z = b * 1.15 - texelFetch(formes, ivec2(i, 1), 0); float d = dot(x, x) + dot(z, z) + .3 * hasard(ivec2(tour, i), 99); if (d < pres) { pres = d; bon = i; } }
   o = vec4(float(bon) / 255., haut, vrai, 1.); }`,
+  ecrit: `uniform sampler2D texte; uniform ivec2 coin, etendue; void main() { ivec2 p = ivec2(int(gl_FragCoord.x), sortie.y - 1 - int(gl_FragCoord.y)) - coin; o = p.y < 0 || p.y >= etendue.y ? vec4(0.) : texelFetch(texte, p, 0); }`,
   scene: `uniform sampler2D lettres, encre, halo, planche, video, points, bord; uniform bool filme; uniform vec3 plan;
 float trait(float n, ivec2 p) { return texelFetch(planche, ivec2(int(n * 255. + .5) * cellule.x + p.x % cellule.x, p.y % cellule.y), 0).r; }
 void main() { ivec2 p = ivec2(gl_FragCoord.xy); p.y = sortie.y - 1 - p.y; ivec2 c = p / cellule; vec4 l = texelFetch(lettres, c, 0);
@@ -144,7 +145,7 @@ class Moteur {
     this.P = P; if (planche !== this.planche) { this.planche = planche; this.pret = this.charger(planche); } this.zero();
   }
   async charger(b) {
-    const im = new Image(); im.src = b.image; await im.decode(); if (this.planche !== b) return this.pret;
+    const im = new Image(); im.src = b.image; await Promise.all([im.decode(), document.fonts?.load('500 29px JoyLettres', 'aé').catch(() => {})]); if (this.planche !== b) return this.pret;
     const g = this.g, d = new Float32Array(95 * 2 * 4);
     for (let i = 0; i < 95; i++) for (let k = 0; k < 8; k++) d[(k < 4 ? i : 95 + i) * 4 + k % 4] = b.formes[i * 8 + k];
     g.bindTexture(g.TEXTURE_2D, this.tex.planche); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im);
@@ -181,11 +182,11 @@ class Moteur {
     }
   }
   anneaux(t, filme) {
-    this.preparer(); const g = this.g, T = this.tex, { prise, accent } = this.M, n = prise.sons.length, TAU = 2 * Math.PI, bpm = prise.tempo || 90, tour = 480 / bpm, phase = TAU * t / (1920 / bpm);
+    this.preparer(); const g = this.g, T = this.tex, { prise, accent } = this.M, n = prise.sons.length, TAU = 2 * Math.PI, temps = prise.temps(t), phase = TAU * temps / 32; // un tour d'anneau = 2 mesures, au tempo du moment
     const cadre = filme ? [.335, .209, this.w / this.h] : [.4, .47, this.w / this.h], ecart = n > 1 ? .74 / n : .5, rayon = k => 1.12 - ecart * (k + .5), force = k => accent < 0 || accent >= n || accent === k ? 1 : 0;
     // Ce que chaque piste a joué pendant le dernier tour, le plus récent à gauche.
     const L = 512, d = this.sons?.length === L * 12 * n ? this.sons : this.sons = new Float32Array(L * 12 * n);
-    for (let k = 0; k < n; k++) { const s = prise.sons[k]; for (let i = 0; i < L; i++) { const x = (t - i / (L - 1) * tour) * 100, j = Math.floor(x), f = x - j, dans = j >= 0 && j < s.n - 1; for (let b = 0; b < 12; b++) d[(k * 12 + b) * L + i] = dans ? s.force[j * 12 + b] * (1 - f) + s.force[j * 12 + 12 + b] * f : 0; } }
+    const quand = Float64Array.from({ length: L }, (_, i) => prise.seconde(temps - i / (L - 1) * 8)); for (let k = 0; k < n; k++) { const s = prise.sons[k]; for (let i = 0; i < L; i++) { const x = quand[i] * 100, j = Math.floor(x), f = x - j, dans = j >= 0 && j < s.n - 1; for (let b = 0; b < 12; b++) d[(k * 12 + b) * L + i] = dans ? s.force[j * 12 + b] * (1 - f) + s.force[j * 12 + 12 + b] * f : 0; } }
     g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, T.sons); g.texImage2D(g.TEXTURE_2D, 0, g.R32F, L, 12 * n, 0, g.RED, g.FLOAT, d);
     const a = .24 * Math.sin(phase + .6), b = .86 + .16 * Math.sin(phase), [ca, sa, cb, sb, cc, sc] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b), Math.cos(phase), Math.sin(phase)];
     const R = [[ca * cc - sa * cb * sc, -ca * sc - sa * cb * cc, sa * sb], [sa * cc + ca * cb * sc, -sa * sc + ca * cb * cc, -ca * sb], [sb * sc, sb * cc, cb]], va = (x, y, z) => R.map(l => l[0] * x + l[1] * y + l[2] * z);
@@ -193,12 +194,12 @@ class Moteur {
     // Poussière au loin, et lettres qui s'envolent à chaque attaque.
     const p = []; for (const [x, y, z, l, v] of ETOILES) { const q = va(x, y, z); p.push(q[0] * .95 * 2, (.46 + q[1] * .62) * 2 - 1, .9, (.05 + .5 * l) * (.55 + .45 * (.5 + .5 * Math.sin(v * 3 * phase + v))) / 2, .745, .745, .745); }
     for (let k = 0; k < n; k++) for (const [h, f] of prise.sons[k].attaques) {
-      const age = t - h; if (age >= 1.5) continue; if (age < 0) break; const r = tirage(Math.round(h * 100) * 9 + k), c = COULEURS_PISTES[k].map(x => x / 255), m = Math.round((40 + 130 * f) * (force(k) ? 1 : .3)), e = (1 - Math.exp(-2.4 * age)) * (.45 + .55 * f);
-      for (let i = 0; i < m; i++) { const u = TAU * h / tour + cloche(r) * .07, v = r() * .8 + .2, x = Math.cos(u), y = Math.sin(u), q = va(x * rayon(k) + (x * .55 + cloche(r) * .42) * v * e, y * rayon(k) + (y * .55 + cloche(r) * .42) * v * e, .12 + (cloche(r) * .42 + .55) * v * e), w = 4.6 / (4.6 - q[2]), hue = .35 + .65 * v;
+      const age = t - h; if (age >= 1.5) continue; if (age < 0) break; const ici = prise.temps(h), r = tirage(Math.round(h * 100) * 9 + k), c = COULEURS_PISTES[k].map(x => x / 255), m = Math.round((40 + 130 * f) * (force(k) ? 1 : .3)), e = (1 - Math.exp(-2.4 * age)) * (.45 + .55 * f);
+      for (let i = 0; i < m; i++) { const u = TAU * ici / 8 + cloche(r) * .07, v = r() * .8 + .2, x = Math.cos(u), y = Math.sin(u), q = va(x * rayon(k) + (x * .55 + cloche(r) * .42) * v * e, y * rayon(k) + (y * .55 + cloche(r) * .42) * v * e, .12 + (cloche(r) * .42 + .55) * v * e), w = 4.6 / (4.6 - q[2]), hue = .35 + .65 * v;
         p.push((.5 + q[0] * w * cadre[0]) * 2 - 1, (cadre[1] + q[1] * w * cadre[0] * cadre[2]) * 2 - 1, -q[2] * .4, .95 * (1 - age / 1.5) ** 1.4 * (.5 + .5 * f) * (.5 + .5 * v) / 2 * 2 * (force(k) ? 1 : .4), ...c.map(z => z * hue + .92 * (1 - hue))); }
     }
     g.bindVertexArray(this.grains); g.bindBuffer(g.ARRAY_BUFFER, this.tampon); g.bufferData(g.ARRAY_BUFFER, new Float32Array(p), g.DYNAMIC_DRAW); g.useProgram(this.prog.grain.p); g.drawArrays(g.POINTS, 0, p.length / 7);
-    const { p: A, u } = this.prog.anneau; g.useProgram(A); g.bindVertexArray(this.maille); g.uniform1i(u.sons, 0); g.uniform1f(u.tete, (TAU * t / tour) % TAU); g.uniform1f(u.ecart, ecart); g.uniform4f(u.cadre, ...cadre, 0); g.uniformMatrix3fv(u.tourne, true, R.flat());
+    const { p: A, u } = this.prog.anneau; g.useProgram(A); g.bindVertexArray(this.maille); g.uniform1i(u.sons, 0); g.uniform1f(u.tete, ((TAU * temps / 8) % TAU + TAU) % TAU); g.uniform1f(u.ecart, ecart); g.uniform4f(u.cadre, ...cadre, 0); g.uniformMatrix3fv(u.tourne, true, R.flat());
     for (let k = 0; k < n; k++) { g.uniform1i(u.piste, k); g.uniform1f(u.rayon, rayon(k)); g.uniform1f(u.accent, force(k)); g.uniform3f(u.teinte, ...COULEURS_PISTES[k].map(x => x / 255)); g.drawElements(g.TRIANGLES, this.nIx, g.UNSIGNED_SHORT, 0); }
     g.disable(g.DEPTH_TEST); g.bindVertexArray(this.vide);
     this.passe('lettres', T.lettres, { monde: T.monde, formes: T.formes }); this.passe('encre', T.encre, { monde: T.monde, lettres: T.lettres }); this.passe('halo', T.halo, { encre: T.encre });
@@ -209,6 +210,25 @@ class Moteur {
     }
     this.passe('scene', null, textures, (g, u) => { g.uniform1i(u.filme, filme ? 1 : 0); g.uniform3f(u.plan, ...plan); if (!filme) for (const n of ['video', 'points', 'bord']) g.uniform1i(u[n], 0); });
   }
+  // Les mots de la prise : nom, date, pistes, tonalité, tempo. Chaque nom s'éclaire quand sa piste joue.
+  ecrire(t, noir) {
+    const { prise: p, montre: m, accent } = this.M; if (!m) return; const u = Math.min(this.w, this.h) / 1080, haut = this.h > this.w * 1.4, bord = Math.round(70 * u), ligne = Math.round((noir ? 46 : 50) * u), corps = Math.round((noir ? 29 : 33) * u), clair = noir ? 0 : .5; // sur une vidéo : plus grand, plus clair, avec une ombre
+    const pistes = m.noms || m.qui ? p.noms.map((nom, k) => ({ nom: m.noms ? nom : '', qui: m.qui ? p.qui[k] : '', c: COULEURS_PISTES[k], v: Math.round((accent < 0 || accent === k ? 1 : .35) * ((noir ? .5 : .72) + (noir ? .5 : .28) * p.a(k, 'niveau', t)) * 12) / 12 })).filter(x => x.nom || x.qui) : [];
+    const bpm = m.bpm && p.bpm(t) ? (Math.round(p.bpm(t) * 10) / 10).toString() + ' BPM' : '', droite = [bpm, m.mesure ? `bar ${Math.floor(Math.max(0, p.temps(t) + 1e-6) / 4) + 1}.${Math.floor(Math.max(0, p.temps(t) + 1e-6) % 4) + 1}` : '', ...(m.cle && p.cle ? p.cle.split(/(?= or )/).map(x => x.trim()) : [])].filter(Boolean), n = Math.max(pistes.length, droite.length);
+    if (n) this.bloc('bas', JSON.stringify([pistes, droite, u]), n * ligne + 2 * corps, Math.round(this.h * (haut ? .835 : .95)) - n * ligne - corps, (c, W) => {
+      c.textBaseline = 'middle'; pistes.forEach((x, i) => { const y = corps + (i + n - pistes.length + .5) * ligne; c.textAlign = 'left'; c.fillStyle = `rgba(${x.c.map(z => Math.round(z + (255 - z) * Math.max(clair, .25 * Math.max(0, x.v - .5) * 2)))}, ${x.v})`; c.fillText(x.nom, bord, y); if (x.qui) { c.fillStyle = `rgba(235, 235, 235, ${.35 + .4 * x.v})`; c.fillText(x.qui, bord + (x.nom ? c.measureText(x.nom + '  ').width : 0), y); } });
+      c.textAlign = 'right'; droite.forEach((x, i) => { c.fillStyle = `rgba(240, 240, 240, ${i && noir ? .72 : .96})`; c.fillText(x, W - bord, corps + (i + n - droite.length + .5) * ligne); });
+    }, corps, noir);
+    if (m.titre) this.bloc('haut', JSON.stringify([p.titre, p.date, u]), ligne + 2 * corps, Math.round(this.h * (haut ? .118 : .04)), (c, W) => { c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillStyle = 'rgba(240, 240, 240, .95)'; c.fillText(p.titre, bord, corps + ligne / 2, W * .62); c.textAlign = 'right'; c.fillStyle = 'rgba(240, 240, 240, .72)'; c.fillText(p.date, W - bord, corps + ligne / 2); }, corps, noir);
+  }
+  bloc(nom, cle, h, y, dessin, corps, noir) {
+    const g = this.g, T = this.tex, b = (this.blocs ??= {})[nom] ??= { feuille: document.createElement('canvas') }; if (!this.prog.ecrit) this.lier('ecrit', this.sommet, TETE + PASSES.ecrit); T['mots' + nom] ??= this.nouvelle(g.NEAREST); cle += noir + '|' + this.w;
+    if (b.cle !== cle) {
+      b.cle = cle; const f = b.feuille; if (f.width !== this.w || f.height !== h) { f.width = this.w; f.height = h; } const c = f.getContext('2d'); c.clearRect(0, 0, f.width, h); c.font = `500 ${corps}px JoyLettres, monospace`; if (!noir) { c.shadowColor = 'rgba(0, 0, 0, .9)'; for (const x of [1.1, .5, .16]) { c.shadowBlur = corps * x; dessin(c, this.w); } c.shadowColor = 'transparent'; } else dessin(c, this.w);
+      g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, T['mots' + nom]); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, f); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    }
+    g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.enable(g.SCISSOR_TEST); g.scissor(0, this.h - y - h, this.w, h); this.passe('ecrit', null, { texte: T['mots' + nom] }, (g, u) => { g.uniform2i(u.coin, 0, y); g.uniform2i(u.etendue, this.w, h); }); g.disable(g.SCISSOR_TEST); g.disable(g.BLEND);
+  }
   passe(nom, cible, textures, reste) {
     const g = this.g, { p, u } = this.prog[nom]; g.useProgram(p); g.bindFramebuffer(g.FRAMEBUFFER, cible ? cible.f : null); g.viewport(0, 0, cible ? cible.a : this.w, cible ? cible.b : this.h);
     g.uniform2i(u.grille ?? null, this.c, this.r); g.uniform2i(u.cellule ?? null, this.cw, this.ch); g.uniform2i(u.sortie ?? null, this.w, this.h); g.uniform1i(u.numero ?? null, this.n);
@@ -218,7 +238,7 @@ class Moteur {
   /** image : vidéo, canvas ou image, ou null pour les anneaux seuls. temps : secondes dans la vidéo. original : montrer l'image sans symboles. decalage : temps de la prise moins temps de la vidéo. */
   dessiner(image, temps, original = false, decalage = 0) {
     const g = this.g, P = this.P, T = this.tex, M = this.M; if (!this.c) return; const tm = temps + decalage, anneaux = M?.facon === 'anneaux' && !original, pistes = M?.facon === 'pistes';
-    if (!image) { this.n = Math.round(temps * 30); if (M) this.anneaux(tm, false); return; } if (anneaux) this.preparer();
+    if (!image) { this.n = Math.round(temps * 30); if (M) { this.anneaux(tm, false); this.ecrire(tm, true); } return; } if (anneaux) this.preparer();
     g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, T.source); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, image);
     const saut = this.dernier === null || temps < this.dernier || temps - this.dernier > .5, garde = saut ? 0 : P.temps.garde ** ((temps - this.dernier) * 30);
     this.dernier = temps; this.n = Math.round(temps * 30); this.cote = this.cote ? 0 : 1; const part = T['part' + this.cote], avant = T['part' + (1 - this.cote)], teintes = P.teintes.slice(0, 12), l = P.lettre, k = P.couleur;
@@ -235,6 +255,6 @@ class Moteur {
     this.passe('pose', anneaux ? T.film : null, { source: T.source, points: T.points, signes: T.signes, planche: T.planche }, (g, u) => {
       g.uniform4f(u.couleur, k.glissement_px, k.saturation, k.encre, k.encre_plus / 255); g.uniform3f(u.fond, k.fond, k.fond_video ?? 0, original ? 0 : k.force ?? 1); g.uniform1i(u.graine, P.graine); g.uniform1i(u.retourner, anneaux ? 0 : 1);
     });
-    if (anneaux) this.anneaux(tm, true);
+    if (anneaux) this.anneaux(tm, true); if (M && !original) this.ecrire(tm, false);
   }
 }

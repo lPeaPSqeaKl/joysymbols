@@ -14,6 +14,8 @@ OPEN TAKE ouvre tous les fichiers d'une prise : `00 MIX.wav`, les pistes et `TAK
 
 Toucher une piste la met en avant à l'image. Le son ne change pas.
 
+**Écrit dans la vidéo**, au choix : noms des pistes, tonalité, tempo (il suit les changements), mesure, titre et date, musiciens (éteint au départ). Tout vient de `TAKE.txt`, ou des étiquettes des WAV s'il manque. Une tonalité que JoyMix a seulement entendue est écrite avec « probably ». Les moments marqués pendant la prise deviennent des boutons.
+
 ## Tes vidéos restent chez toi
 
 La vidéo est lue, transformée et enregistrée par le navigateur, sur l'appareil. La page n'a pas le droit de contacter un serveur (règle `connect-src 'none'` dans `docs/index.html`). Les réglages sont gardés dans le navigateur.
@@ -47,4 +49,4 @@ Il faut WebGL2 et WebCodecs : Chrome récent, ou Safari récent. Sur les iPad pl
 - [Mediabunny](https://mediabunny.dev), MPL-2.0 (`docs/mediabunny-LICENSE.txt`)
 - Fira Sans, SIL Open Font License (`docs/FiraSans-OFL.txt`)
 - [@mediabunny/aac-encoder](https://www.npmjs.com/package/@mediabunny/aac-encoder), MPL-2.0, avec une partie de FFmpeg, LGPL-2.1 (`docs/aac-ffmpeg-LGPL.txt`). Chargé seulement si le navigateur ne sait pas écrire le son AAC
-- Les lettres des planches viennent de JetBrains Mono, SIL Open Font License
+- Les lettres des planches et les mots écrits dans la vidéo viennent de JetBrains Mono, SIL Open Font License (`docs/JetBrainsMono-OFL.txt`)
