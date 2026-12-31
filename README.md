@@ -16,7 +16,7 @@ OPEN TAKE ouvre tous les fichiers d'une prise : `00 MIX.wav`, les pistes et `TAK
 
 Toucher une piste la met en avant à l'image. Le son ne change pas.
 
-**Écrit dans la vidéo**, au choix : noms des pistes, tonalité, tempo (il suit les changements), mesure, titre et date, musiciens (éteint au départ). Tout vient de `TAKE.txt`, ou des étiquettes des WAV s'il manque. Une tonalité que JoyMix a seulement entendue est écrite avec « probably ». Les moments marqués pendant la prise deviennent des boutons.
+**Écrit dans la vidéo**, au choix : noms des pistes, tonalité, tempo (il suit les changements), mesure, titre et date, musiciens (éteint au départ). Tout vient de `TAKE.txt`, ou des étiquettes des WAV s'il manque. La tonalité est seulement celle notée par les musiciens, jamais celle que JoyMix croit entendre. Les moments marqués pendant la prise deviennent des boutons.
 
 ## Tes vidéos restent chez toi
 

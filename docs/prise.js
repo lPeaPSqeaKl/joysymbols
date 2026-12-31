@@ -93,9 +93,9 @@ class Prise {
   apprendre(texte, fichier) {
     const w = this.mixes[0], infos = w.infos, lignes = texte.split(/\r?\n/), sec = x => x.split(':').reduce((a, b) => a * 60 + +b, 0), apres = r => lignes.map(l => l.match(r)?.[1]).find(Boolean)?.trim() ?? '';
     this.nom = lignes[0].trim() || infos.IPRD || fichier.replace(/\.wav$/i, ''); this.date = this.nom.match(/^\d{4}-\d\d-\d\d/)?.[0] ?? infos.ICRD ?? ''; this.titre = this.nom.replace(/^\d{4}-\d\d-\d\d\s*(\d\dh\d\d)?\s*/, '').replace(/\s*\((KEEP|REC)\)\s*$/, '').trim();
-    // Tonalité : celle dite par les musiciens est sûre, celle entendue par JoyMix est seulement probable.
-    const etiquette = (infos.ICMT ?? '').match(/(probably )?([A-G][#b]? (?:major|minor))( or [A-G][#b]? (?:major|minor))?/), dite = apres(/^Key, said by the players:\s*(.+)/), entendue = (apres(/^Key, heard by JoyMix:\s*(.+)/) || apres(/^Key, found by listening:\s*(.+)/)).replace(/^probably /, '');
-    this.cle = dite || (entendue ? 'probably ' + entendue : etiquette ? (etiquette[1] || etiquette[3] ? 'probably ' : '') + etiquette[2] + (etiquette[3] ?? '') : '');
+    // Tonalité : seulement celle que les musiciens ont notée. Celle que JoyMix croit entendre n'est jamais montrée.
+    const etiquette = (infos.ICMT ?? '').match(/(probably )?([A-G][#b]? (?:major|minor))( or )?/), entendue = /^Key, (heard by JoyMix|found by listening):/m.test(texte);
+    this.cle = apres(/^Key, said by the players:\s*(.+)/) || (!entendue && etiquette && !etiquette[1] && !etiquette[3] ? etiquette[2] : '');
     // Tempo : un pas par changement, un glissement a deux valeurs.
     this.pas = []; for (const l of lignes) { const g = l.match(/^\s+(\d+:\d\d:\d\d)\s+slides from ([\d.]+) to ([\d.]+) BPM, until (\d+:\d\d:\d\d)/), f = l.match(/^\s+(\d+:\d\d:\d\d)\s+([\d.]+) BPM/); if (g) this.pas.push({ t: sec(g[1]), a: +g[2], b: +g[3], fin: sec(g[4]) }); else if (f) this.pas.push({ t: sec(f[1]), a: +f[2], b: +f[2], fin: sec(f[1]) }); }
     const premier = +(texte.match(/Tempo in FL:\s*([\d.]+)/)?.[1] ?? infos.ICMT?.match(/([\d.]+) (?:to [\d.]+ )?BPM/)?.[1] ?? 0) || 0; if (!this.pas.length && premier) this.pas.push({ t: 0, a: premier, b: premier, fin: 0 }); this.tempo = this.pas[0]?.a ?? 0;
