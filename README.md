@@ -5,6 +5,15 @@ Tout suit des règles fixes exécutées par du code, sans IA.
 
 **La page :** https://lpeapsqeakl.github.io/joysymbols/
 
+## Avec une prise JoyMix
+
+OPEN TAKE ouvre tous les fichiers d'une prise : `00 MIX.wav`, les pistes et `TAKE.txt`.
+
+- **Sans vidéo** : la page fait l'image elle-même, un anneau de symboles par piste, avec le son du mix.
+- **Avec une vidéo** : elle trouve l'endroit de la prise en comparant les deux sons, et met le son propre à la place de celui de la vidéo. PICTURE laisse l'image tranquille, TRACKS allume une couleur par piste, RINGS met les anneaux au-dessus.
+
+Toucher une piste la met en avant à l'image. Le son ne change pas.
+
 ## Tes vidéos restent chez toi
 
 La vidéo est lue, transformée et enregistrée par le navigateur, sur l'appareil. La page n'a pas le droit de contacter un serveur (règle `connect-src 'none'` dans `docs/index.html`). Les réglages sont gardés dans le navigateur.
@@ -21,6 +30,7 @@ La vidéo est lue, transformée et enregistrée par le navigateur, sur l'apparei
 | --- | --- |
 | `docs/` | la page, publiée par GitHub Pages |
 | `docs/moteur.js` | les règles, en WebGL2 |
+| `docs/prise.js` | lecture des WAV, écoute des pistes, calage avec la vidéo |
 | `docs/donnees.js` | les trois niveaux et les planches de lettres |
 | `docs/horsligne.js` | garde la page sur l'appareil pour l'ouvrir sans internet |
 | `docs/page.js`, `docs/style.css` | l'écran, dans le style des plugins JOY |
@@ -36,4 +46,5 @@ Il faut WebGL2 et WebCodecs : Chrome récent, ou Safari récent. Sur les iPad pl
 
 - [Mediabunny](https://mediabunny.dev), MPL-2.0 (`docs/mediabunny-LICENSE.txt`)
 - Fira Sans, SIL Open Font License (`docs/FiraSans-OFL.txt`)
+- [@mediabunny/aac-encoder](https://www.npmjs.com/package/@mediabunny/aac-encoder), MPL-2.0, avec une partie de FFmpeg, LGPL-2.1 (`docs/aac-ffmpeg-LGPL.txt`). Chargé seulement si le navigateur ne sait pas écrire le son AAC
 - Les lettres des planches viennent de JetBrains Mono, SIL Open Font License
