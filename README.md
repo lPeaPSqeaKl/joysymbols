@@ -12,6 +12,8 @@ OPEN TAKE ouvre tous les fichiers d'une prise : `00 MIX.wav`, les pistes et `TAK
 - **Sans vidéo** : la page fait l'image elle-même, un anneau de symboles par piste, avec le son du mix.
 - **Avec une vidéo** : elle trouve l'endroit de la prise en comparant les deux sons, et met le son propre à la place de celui de la vidéo. PICTURE laisse l'image tranquille, TRACKS allume une couleur par piste, RINGS met les anneaux au-dessus.
 
+**Entre les anneaux et la vidéo** (RINGS, vidéo verticale) : trois départs, SHORT, LONG et INSIDE (les anneaux dans la vidéo), puis EDGE (où passe la limite), SOFTNESS (à quelle vitesse la vidéo devient noire), LETTERS (d'un simple fondu à des symboles qui mangent la vidéo), OVER (les anneaux entrent dans la vidéo), RINGS, HEIGHT et FRAMING. Glisser le doigt sur l'image déplace la limite.
+
 Toucher une piste la met en avant à l'image. Le son ne change pas.
 
 **Écrit dans la vidéo**, au choix : noms des pistes, tonalité, tempo (il suit les changements), mesure, titre et date, musiciens (éteint au départ). Tout vient de `TAKE.txt`, ou des étiquettes des WAV s'il manque. Une tonalité que JoyMix a seulement entendue est écrite avec « probably ». Les moments marqués pendant la prise deviennent des boutons.

@@ -75,11 +75,11 @@ void main() { ivec2 c = ivec2(gl_FragCoord.xy), p = c * ivec2(2, 4); vec4 s = ve
   halo: `uniform sampler2D encre;
 void main() { ivec2 c = ivec2(gl_FragCoord.xy); vec4 s = vec4(0.); for (int j = -3; j <= 3; j++) for (int i = -5; i <= 5; i++) { float g = exp(-float(i * i) / 6.2 - float(j * j) / 1.92); vec4 e = texelFetch(encre, clamp(c + ivec2(i, j), ivec2(0), grille - 1), 0); s += vec4(e.rgb * e.a, 1.) * g; } o = vec4(s.rgb / s.a, 1.); }`,
   // Le bord de la vidéo, en lettres qui s'éteignent dans le noir.
-  bord: `uniform sampler2D points, formes; uniform float pouls[16]; uniform vec3 plan;
+  bord: `uniform sampler2D points, formes; uniform float pouls[16]; uniform vec3 plan; uniform vec2 matiere;
 float fin(ivec2 c) { return hasard(c, 51); }
-void main() { ivec2 c = ivec2(gl_FragCoord.xy); float h = ((float(c.y) + .5) * float(cellule.y) - plan.x) / (plan.y - plan.x); if (h < -.3) { o = vec4(0.); return; } if (h > 1.9) { o = vec4(0., 0., 1., 1.); return; }
+void main() { ivec2 c = ivec2(gl_FragCoord.xy); float h = ((float(c.y) + .5) * float(cellule.y) - plan.x) / (plan.y - plan.x); if (h < -.3) { o = vec4(0.); return; } if (h > 3.2) { o = vec4(0., 0., 1., 1.); return; }
   float doux = 0.; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) doux += fin(c + ivec2(i, j)) / 9.; doux = clamp((doux - .5) * 1.9 + .5, 0., 1.);
-  float n = fin(c), m = .5 * n + .5 * doux, q = clamp((h + .4) / 1.4, 0., 1.) * 15., p = mix(pouls[int(q)], pouls[min(15, int(q) + 1)], fract(q)), vrai = clamp((h - .30 - .62 * m - .16 * p) * 3.2, 0., 1.);
+  float n = fin(c), m = .5 * n + .5 * doux, q = clamp((h + .4) / 1.4, 0., 1.) * 15., p = mix(pouls[int(q)], pouls[min(15, int(q) + 1)], fract(q)), vrai = clamp((h - .30 - (.62 + 1.1 * matiere.y) * m - .16 * p) * 3.2, 0., 1.);
   float v = clamp(h * 1.35 + .10 * p, 0., 1.), vie = v * v * (3. - 2. * v) * (.70 + .55 * p) * clamp((clamp(.06 + 1.5 * h + .38 * p, 0., 1.1) - (n + .06 * sin(float(numero) * .11 + 40. * n))) * 6., 0., 1.);
   ivec2 o0 = (c - ivec2(0, int(plan.z))) * ivec2(2, 4); vec4 a, b; float haut = 0.;
   for (int k = 0; k < 8; k++) { vec3 e = texelFetch(points, clamp(o0 + ivec2(k % 2, k / 2), ivec2(0), grille * ivec2(2, 4) - 1), 0).rgb; float l = clamp(.10 + .85 * dot(e, vec3(1. / 3.)), 0., .95) * vie; haut = max(haut, l); if (k < 4) a[k] = l; else b[k - 4] = l; }
@@ -87,14 +87,17 @@ void main() { ivec2 c = ivec2(gl_FragCoord.xy); float h = ((float(c.y) + .5) * f
   for (int i = 1; i < 95; i++) { vec4 x = a * 1.15 - texelFetch(formes, ivec2(i, 0), 0), z = b * 1.15 - texelFetch(formes, ivec2(i, 1), 0); float d = dot(x, x) + dot(z, z) + .3 * hasard(ivec2(tour, i), 99); if (d < pres) { pres = d; bon = i; } }
   o = vec4(float(bon) / 255., haut, vrai, 1.); }`,
   ecrit: `uniform sampler2D texte; uniform ivec2 coin, etendue; void main() { ivec2 p = ivec2(int(gl_FragCoord.x), sortie.y - 1 - int(gl_FragCoord.y)) - coin; o = p.y < 0 || p.y >= etendue.y ? vec4(0.) : texelFetch(texte, p, 0); }`,
-  scene: `uniform sampler2D lettres, encre, halo, planche, video, points, bord; uniform bool filme; uniform vec3 plan;
+  scene: `uniform sampler2D lettres, encre, halo, planche, video, points, bord; uniform bool filme; uniform vec3 plan; uniform vec2 matiere; uniform float dessus;
 float trait(float n, ivec2 p) { return texelFetch(planche, ivec2(int(n * 255. + .5) * cellule.x + p.x % cellule.x, p.y % cellule.y), 0).r; }
 void main() { ivec2 p = ivec2(gl_FragCoord.xy); p.y = sortie.y - 1 - p.y; ivec2 c = p / cellule; vec4 l = texelFetch(lettres, c, 0);
   vec3 a = trait(l.r, p) * (l.r > 0. ? clamp(.28 + 1.9 * l.g, 0., 1.) : 0.) * texelFetch(encre, c, 0).rgb + texture(halo, (vec2(p) + .5) / vec2(grille * cellule)).rgb * .55; const float noir = 5. / 255.;
   if (!filme) { o = vec4(a + noir, 1.); return; }
   vec4 b = texelFetch(bord, c, 0); ivec2 q = p - ivec2(0, int(plan.z) * cellule.y); float f = clamp((float(p.y) - plan.x) / (plan.y - plan.x) * 1.25, 0., 1.); f = f * f * (3. - 2. * f);
+  float doux = clamp((float(p.y) - plan.x) / (plan.y - plan.x), 0., 1.); b.b = mix(doux * doux * (3. - 2. * doux), b.b, matiere.x); f *= matiere.x; // peu de symboles : un simple fondu
   vec3 v = q.y < 0 ? vec3(0.) : texelFetch(video, q, 0).rgb, k = texture(points, (vec2(q) + .5) / vec2(grille * cellule)).rgb + .047, r = v * b.b + (noir + f * k * trait(b.r, p) * (b.r > 0. ? clamp(.28 + .95 * b.g, 0., 1.) : 0.)) * (1. - b.b);
-  o = vec4(max(r, (a + noir) * (1. - b.b)), 1.); }`
+  // Les anneaux dans la vidéo : la lumière autour d'eux s'assombrit un peu, puis leurs lettres se posent dessus.
+  vec3 lueur = texture(halo, (vec2(p) + .5) / vec2(grille * cellule)).rgb; float d = b.b * dessus, ombre = clamp(max(lueur.r, max(lueur.g, lueur.b)) * 3.4, 0., .62), plein = clamp(max(a.r, max(a.g, a.b)) * 1.5, 0., 1.);
+  r *= 1. - ombre * d; r = mix(r, a * 1.25, plein * d); o = vec4(max(r, (a + noir) * (1. - b.b)), 1.); }`
 };
 
 // Le corps d'un anneau. Chaque point de l'anneau garde le son joué quand la tête de lecture est passée.
@@ -183,7 +186,8 @@ class Moteur {
   }
   anneaux(t, filme) {
     this.preparer(); const g = this.g, T = this.tex, { prise, accent } = this.M, n = prise.sons.length, TAU = 2 * Math.PI, temps = prise.temps(t), phase = TAU * temps / 32; // un tour d'anneau = 2 mesures, au tempo du moment
-    const cadre = filme ? [.335, .209, this.w / this.h] : [.4, .47, this.w / this.h], ecart = n > 1 ? .74 / n : .5, rayon = k => 1.12 - ecart * (k + .5), force = k => accent < 0 || accent >= n || accent === k ? 1 : 0;
+    const B = { lieu: .4167, doux: .1667, lettres: .6, dessus: 0, cadre: .156, taille: 1, ...this.M.bord }, large = Math.max(.17, Math.min(.42, .335 * Math.max(B.lieu / .4167, B.dessus))) * B.taille;
+    const cadre = filme ? [large, Math.max(B.lieu * .5, .04 + large * .5) + (B.haut ?? 0), this.w / this.h] : [.4, .47, this.w / this.h], ecart = n > 1 ? .74 / n : .5, rayon = k => 1.12 - ecart * (k + .5), force = k => accent < 0 || accent >= n || accent === k ? 1 : 0;
     // Ce que chaque piste a joué pendant le dernier tour, le plus récent à gauche.
     const L = 512, d = this.sons?.length === L * 12 * n ? this.sons : this.sons = new Float32Array(L * 12 * n);
     const quand = Float64Array.from({ length: L }, (_, i) => prise.seconde(temps - i / (L - 1) * 8)); for (let k = 0; k < n; k++) { const s = prise.sons[k]; for (let i = 0; i < L; i++) { const x = quand[i] * 100, j = Math.floor(x), f = x - j, dans = j >= 0 && j < s.n - 1; for (let b = 0; b < 12; b++) d[(k * 12 + b) * L + i] = dans ? s.force[j * 12 + b] * (1 - f) + s.force[j * 12 + 12 + b] * f : 0; } }
@@ -203,12 +207,12 @@ class Moteur {
     for (let k = 0; k < n; k++) { g.uniform1i(u.piste, k); g.uniform1f(u.rayon, rayon(k)); g.uniform1f(u.accent, force(k)); g.uniform3f(u.teinte, ...COULEURS_PISTES[k].map(x => x / 255)); g.drawElements(g.TRIANGLES, this.nIx, g.UNSIGNED_SHORT, 0); }
     g.disable(g.DEPTH_TEST); g.bindVertexArray(this.vide);
     this.passe('lettres', T.lettres, { monde: T.monde, formes: T.formes }); this.passe('encre', T.encre, { monde: T.monde, lettres: T.lettres }); this.passe('halo', T.halo, { encre: T.encre });
-    const plan = [this.h / 3, this.h / 2, Math.round(300 / 1920 * this.h / this.ch)], textures = { lettres: T.lettres, encre: T.encre, halo: T.halo, planche: T.planche };
+    const debutBord = B.lieu - B.doux / 2, plan = [debutBord * this.h, (debutBord + Math.max(.004, B.doux)) * this.h, Math.round(Math.max(0, Math.min(B.cadre, debutBord)) * this.h / this.ch)], matiere = [Math.min(1, B.lettres / .6), Math.max(0, (B.lettres - .6) / .4)], textures = { lettres: T.lettres, encre: T.encre, halo: T.halo, planche: T.planche };
     if (filme) {
       const pouls = Array.from({ length: 16 }, (_, i) => Math.max(0, Math.min(1, prise.a(0, 'moyenne', t - (1 - (i / 15 * 1.4 - .4)) * .38) * 1.7 - .15)));
-      this.passe('bord', T.bord, { points: T.points, formes: T.formes }, (g, u) => { g.uniform1fv(u.pouls, pouls); g.uniform3f(u.plan, ...plan); }); Object.assign(textures, { video: T.film, points: T.points, bord: T.bord });
+      this.passe('bord', T.bord, { points: T.points, formes: T.formes }, (g, u) => { g.uniform1fv(u.pouls, pouls); g.uniform3f(u.plan, ...plan); g.uniform2f(u.matiere, ...matiere); }); Object.assign(textures, { video: T.film, points: T.points, bord: T.bord });
     }
-    this.passe('scene', null, textures, (g, u) => { g.uniform1i(u.filme, filme ? 1 : 0); g.uniform3f(u.plan, ...plan); if (!filme) for (const n of ['video', 'points', 'bord']) g.uniform1i(u[n], 0); });
+    this.passe('scene', null, textures, (g, u) => { g.uniform1i(u.filme, filme ? 1 : 0); g.uniform3f(u.plan, ...plan); g.uniform2f(u.matiere, ...matiere); g.uniform1f(u.dessus, B.dessus); if (!filme) for (const n of ['video', 'points', 'bord']) g.uniform1i(u[n], 0); });
   }
   // Les mots de la prise : nom, date, pistes, tonalité, tempo. Chaque nom s'éclaire quand sa piste joue.
   ecrire(t, noir) {

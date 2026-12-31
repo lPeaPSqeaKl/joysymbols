@@ -7,7 +7,10 @@ const TEINTES = { chaud: ['WARM', '#c9a469', 'Le bois, le beige, les lumières c
 const EN_PLUS = [{ nom: 'vert', de: 72, a: 165, bord: 10, saturation: .2, saturation_bord: .1, lumiere: .16, lumiere_bord: .08 }, { nom: 'violet', de: 250, a: 335, bord: 10, saturation: .2, saturation_bord: .1, lumiere: .16, lumiere_bord: .08 }];
 const TAILLES = ['6x11', '8x14', '10x18', '13x23', '16x29'], THEMES = ['#aee950', '#ffa140', '#5cccf2', '#c299ff'];
 const FADERS = [['presence', 'PRESENCE', 100, 'La lumière des symboles par rapport à l\'image.', v => v + ' %'], ['quantite', 'AMOUNT', 100, 'La surface qui devient symbole.', v => v + ' %'], ['taille', 'SIZE', 4, 'La grandeur des symboles.', v => 'x' + (v + 1)], ['mouvement', 'MOTION', 100, 'À gauche les symboles sont figés, à droite ils changent souvent.', v => v ? v + ' %' : 'STILL']];
-const DEPART = { niveau: 'doux', presence: 50, quantite: 50, taille: 2, mouvement: 50, teintes: { chaud: 1, jaune: 1, rouge: 1, bleu: 1 }, ajoutees: [], facon: 'pistes', liens: [], accent: -1, montre: { noms: 1, cle: 1, bpm: 1 } };
+// La limite entre les anneaux et la vidéo.
+const BORD = [['bordLieu', 'EDGE', 100, 'Où passe la limite : à gauche la vidéo prend toute l\'image, à droite les anneaux.', v => v + ' %'], ['bordDoux', 'SOFTNESS', 100, 'À quelle vitesse la vidéo devient noire : à gauche d\'un coup, à droite très doucement.', v => v + ' %'], ['bordLettres', 'LETTERS', 100, 'À gauche un simple fondu, à droite les symboles mangent la vidéo.', v => v + ' %'], ['bordDessus', 'OVER', 100, 'Les anneaux entrent dans la vidéo, comme une lumière.', v => v + ' %'], ['bordTaille', 'RINGS', 100, 'La grandeur des anneaux.', v => v + ' %'], ['bordHaut', 'HEIGHT', 100, 'Monte ou descend les anneaux.', v => v + ' %'], ['bordCadre', 'FRAMING', 50, 'Descend la vidéo sous la limite, pour ne pas cacher une tête.', v => v + ' %']];
+const BORDS = [['SHORT', 'La limite de départ : courte, avec des symboles.', { bordLieu: 42, bordDoux: 28, bordLettres: 60, bordDessus: 0, bordTaille: 50, bordHaut: 50, bordCadre: 16 }], ['LONG', 'Un passage lent : la vidéo monte doucement dans le noir, entre les symboles.', { bordLieu: 42, bordDoux: 66, bordLettres: 34, bordDessus: 50, bordTaille: 50, bordHaut: 50, bordCadre: 22 }], ['INSIDE', 'La vidéo remplit l\'image et les anneaux flottent dedans.', { bordLieu: 0, bordDoux: 0, bordLettres: 60, bordDessus: 100, bordTaille: 50, bordHaut: 54, bordCadre: 0 }]];
+const DEPART = { ...BORDS[0][2], niveau: 'doux', presence: 50, quantite: 50, taille: 2, mouvement: 50, teintes: { chaud: 1, jaune: 1, rouge: 1, bleu: 1 }, ajoutees: [], facon: 'pistes', liens: [], accent: -1, montre: { noms: 1, cle: 1, bpm: 1 } };
 
 // ---------- les réglages, gardés sur l'appareil ----------
 const lire = (k, d) => { try { return JSON.parse(localStorage.getItem('joysymbols.' + k)) ?? d; } catch { return d; } }, garder = (k, v) => { try { localStorage.setItem('joysymbols.' + k, JSON.stringify(v)); } catch { /* navigation privée */ } };
@@ -31,11 +34,11 @@ const pastille = c => { const s = document.createElementNS('http://www.w3.org/20
 document.addEventListener('pointerdown', e => { const b = e.target.closest?.('[data-aide]'); if (b) dire(b.dataset.aide); }); document.addEventListener('focusin', e => { if (e.target.dataset?.aide && e.target.matches(':focus-visible')) dire(e.target.dataset.aide); });
 const tailleDe = n => Math.max(0, TAILLES.indexOf(NIVEAUX[n].grille.cellule_largeur + 'x' + NIVEAUX[n].grille.cellule_hauteur));
 for (const [n, nom, aide] of LEVELS) { const b = bouton(nom, aide, () => changer({ niveau: n, taille: tailleDe(n) })); b.className = 'choix'; b.dataset.n = n; $('niveaux').append(b); }
-for (const [id, nom, max, aide, dit] of FADERS) {
+for (const [id, nom, max, aide, dit] of [...FADERS, ...BORD]) {
   const l = document.createElement('label'), i = document.createElement('input'), o = document.createElement('output'); l.className = 'fader'; l.htmlFor = id; l.dataset.aide = aide; i.type = 'range'; i.max = max; i.id = id; let avant = null;
   i.oninput = () => { avant ??= JSON.stringify(R); R = { ...R, [id]: +i.value }; appliquer(); }; i.onchange = () => { if (avant) { passe.push(avant); futur = []; avant = null; montrer(); } }; i.montrer = () => { i.value = R[id]; i.style.setProperty('--n', R[id] / max * 100 + '%'); o.textContent = dit(R[id]); };
   l.ondblclick = () => changer({ [id]: id === 'taille' ? tailleDe(R.niveau) : DEPART[id] });
-  l.append(nom, i, o); $('reglages').append(l);
+  l.append(nom, i, o); $(id.startsWith('bord') ? 'bordreglages' : 'reglages').append(l);
 }
 // Trois places pour ses propres réglages : toucher une place vide garde, toucher une place pleine rappelle, appuyer longtemps remplace.
 const miens = lire('miens', [null, null, null]);
@@ -51,7 +54,8 @@ for (const [n, nom, aide] of FACONS) { const b = bouton(nom, aide, () => { if (n
 const couleursOuvertes = () => [...Object.keys(TEINTES).filter(n => R.teintes[n]), ...R.ajoutees.map((t, i) => t.oui ? 'mine' + i : null).filter(Boolean)], nomCouleur = c => TEINTES[c]?.[0] ?? 'MINE ' + (+c.slice(4) + 1);
 const lienDe = k => { const o = couleursOuvertes(); return R.liens[k] === '' || o.includes(R.liens[k]) ? R.liens[k] : o[k % o.length] ?? ''; };
 const facon = v => !v?.f ? 'anneaux' : R.facon === 'anneaux' && v.large ? 'pistes' : R.facon;
-function musique(v = ici) { const p = v?.prise; return p ? { prise: p, facon: facon(v), liens: p.noms.map((_, k) => lienDe(k)), accent: R.accent < p.noms.length ? R.accent : -1, montre: R.montre } : null; }
+function musique(v = ici) { const p = v?.prise; return p ? { prise: p, facon: facon(v), liens: p.noms.map((_, k) => lienDe(k)), accent: R.accent < p.noms.length ? R.accent : -1, montre: R.montre, bord: { lieu: R.bordLieu / 100, doux: .004 + R.bordDoux * .00583, lettres: R.bordLettres / 100, dessus: R.bordDessus / 100, taille: 2 ** ((R.bordTaille - 50) / 50), haut: (R.bordHaut - 50) / 100, cadre: R.bordCadre / 100 } } : null; }
+for (const [nom, aide, v] of BORDS) { const b = bouton(nom, aide, () => changer(v)); b.className = 'choix'; b.valeurs = v; $('bords').append(b); }
 const MOTS = [['noms', 'NAMES', 'Le nom de chaque piste. Il s\'éclaire quand la piste joue.'], ['cle', 'KEY', 'La tonalité notée par JoyMix. « probably » veut dire que JoyMix l\'a seulement entendue.'], ['bpm', 'BPM', 'Le tempo, qui suit les changements pendant la prise.'], ['mesure', 'BAR', 'La mesure en cours. Il faut des repères de mesures dans la prise (BAR MARKS, JoyMix 1.10).'], ['titre', 'TITLE', 'Le nom de la prise et sa date.'], ['qui', 'MUSICIANS', 'Qui joue chaque piste. Demande-leur avant de publier.']];
 for (const [n, nom, aide] of MOTS) { const b = bouton(nom, aide, () => changer({ montre: { ...R.montre, [n]: R.montre[n] ? 0 : 1 } })); b.className = 'choix'; b.dataset.n = n; $('montre').append(b); }
 let dessineM = '';
@@ -60,6 +64,7 @@ function montrerMusique() {
   for (const b of $('montre').children) { b.ariaPressed = !!R.montre[b.dataset.n]; b.disabled = { cle: !p.cle, bpm: !p.tempo, mesure: !p.mesures, qui: !p.qui.some(Boolean), titre: !p.titre }[b.dataset.n] ?? false; } $('calage').hidden = !ici.f; const s = ici.decalage ?? 0;
   $('calagedit').textContent = ici.calage === 'cours' ? 'Je compare les deux sons...' : `La vidéo commence ${s < 0 ? 'avant la prise, de' : 'à'} ${mmss(Math.abs(s))}.${String(Math.round(Math.abs(s) % 1 * 1000) % 1000).padStart(3, '0')} ${s < 0 ? '' : 'dans la prise'}. ` + ({ sur: 'Calage trouvé.', doute: 'À vérifier à l\'oreille.', boucle: `La musique se répète, ${ici.lieux?.length} endroits se ressemblent : MATCH essaie le suivant.`, rate: 'Pas trouvé : règle-le à la main.', main: 'Réglé à la main.', autre: `Endroit possible ${(ici.lieu ?? 0) + 1} sur ${ici.lieux?.length}.` }[ici.calage] ?? '');
   for (const b of $('facons').children) { b.ariaPressed = b.dataset.n === facon(ici); b.disabled = !ici.f && b.dataset.n !== 'anneaux'; }
+  $('bord').hidden = !ici.f || facon(ici) !== 'anneaux'; toile.classList.toggle('glisse', !$('bord').hidden); for (const b of $('bords').children) b.ariaPressed = Object.entries(b.valeurs).every(([k, v]) => R[k] === v);
   const dans = p.moments.filter(m => !ici.f || (m.t >= s && m.t < s + (video.duration || 0))); $('moments').hidden = !dans.length; $('moments').lastElementChild.replaceChildren(...dans.slice(0, 12).map(m => bouton(m.nom.toUpperCase() + ' ' + mmss(m.t - (ici.f ? s : 0)), 'Va à ce moment, puis START HERE pour commencer la vidéo là.', () => { horloge().currentTime = m.t - (ici.f ? ici.decalage : 0); neuve = true; })));
   const cle = JSON.stringify([p.nom, p.noms, facon(ici), couleursOuvertes(), R.liens, R.accent]); if (cle === dessineM) return; dessineM = cle;
   $('pistes').replaceChildren(...p.noms.map((nom, k) => {
@@ -71,7 +76,7 @@ function montrerMusique() {
 }
 let viser = false, dessine = '';
 function montrer() {
-  document.documentElement.dataset.theme = theme; [...$('themes').children].forEach((b, i) => b.ariaPressed = i === theme); for (const b of $('niveaux').children) b.ariaPressed = b.dataset.n === R.niveau; for (const [id] of FADERS) $(id).montrer();
+  document.documentElement.dataset.theme = theme; [...$('themes').children].forEach((b, i) => b.ariaPressed = i === theme); for (const b of $('niveaux').children) b.ariaPressed = b.dataset.n === R.niveau; for (const [id] of [...FADERS, ...BORD]) $(id).montrer();
   [...$('miens').children].forEach((b, i) => { b.textContent = miens[i] ? 'MINE ' + (i + 1) : 'KEEP ' + (i + 1); b.className = 'choix'; b.ariaPressed = !!miens[i] && JSON.stringify(miens[i]) === JSON.stringify(R); });
   montrerMusique(); $('annuler').disabled = !passe.length; $('refaire').disabled = !futur.length;
   const cle = JSON.stringify([R.teintes, R.ajoutees, viser]); if (cle === dessine) return; dessine = cle; // rien à refaire pendant qu'on bouge un réglage
@@ -167,7 +172,11 @@ $('temps').oninput = e => { if (ici && longueur()) { const h = horloge(); h.paus
 $('debut').onclick = () => { if (ici) { debut = Math.min(horloge().currentTime, longueur() - .2); if (fin <= debut + .1) fin = Infinity; partie(); } }; $('fin').onclick = () => { if (ici && horloge().currentTime > debut + .1) { fin = horloge().currentTime; partie(); } }; $('tout').onclick = () => { debut = 0; fin = Infinity; partie(); };
 const tenir = v => { compare = v; redessiner(); }; $('comparer').onpointerdown = e => { e.currentTarget.setPointerCapture(e.pointerId); tenir(true); }; $('comparer').onpointerup = $('comparer').onpointercancel = () => tenir(false); $('comparer').onkeydown = e => { if (e.key === ' ' && !e.repeat) tenir(true); }; $('comparer').onkeyup = () => tenir(false); $('comparer').oncontextmenu = e => e.preventDefault();
 
-toile.onpointerdown = e => { if (!viser && !seule()) { toile.setPointerCapture(e.pointerId); tenir(true); } }; toile.onpointerup = toile.onpointercancel = () => { if (compare) tenir(false); }; toile.oncontextmenu = e => e.preventDefault();
+// Le doigt sur l'image : tenir montre l'original, glisser déplace la limite entre les anneaux et la vidéo.
+let geste = null; const limite = () => ici?.f && ici.prise && facon(ici) === 'anneaux';
+toile.onpointerdown = e => { if (viser || seule()) return; toile.setPointerCapture(e.pointerId); geste = { y: e.clientY, de: R.bordLieu, avant: JSON.stringify(R), glisse: false, attente: setTimeout(() => tenir(true), limite() ? 220 : 0) }; };
+toile.onpointermove = e => { if (!geste || !limite() || compare) return; const d = e.clientY - geste.y; if (!geste.glisse && Math.abs(d) < 8) return; clearTimeout(geste.attente); geste.glisse = true; R = { ...R, bordLieu: Math.round(Math.max(0, Math.min(100, geste.de + d / toile.getBoundingClientRect().height * 100))) }; appliquer(); };
+toile.onpointerup = toile.onpointercancel = () => { if (!geste) return; clearTimeout(geste.attente); if (geste.glisse) { passe.push(geste.avant); futur = []; montrer(); } geste = null; if (compare) tenir(false); }; toile.oncontextmenu = e => e.preventDefault();
 document.addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return; const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) { e.preventDefault(); $(k === 'y' || e.shiftKey ? 'refaire' : 'annuler').click(); }
