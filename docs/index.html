@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- La page n'a le droit de parler à aucun serveur : la vidéo ne peut pas partir. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src blob:; worker-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src blob:; worker-src 'self' blob:; manifest-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <title>JoySymbols</title>
 <meta name="description" content="Remplace des couleurs choisies d'une vidéo par des symboles. Tout se calcule sur l'appareil, sans IA.">
@@ -14,8 +14,8 @@
 <body>
 <header>
   <h1>Joy <b>SYMBOLS</b><small>by @chopivskyi.music</small></h1>
-  <button id="ouvrir" class="grand">OPEN VIDEO</button><input id="fichier" type="file" accept="video/*" hidden>
-  <p id="nom" class="ecran">Exemple</p>
+  <button id="ouvrir" class="grand">OPEN VIDEO</button><input id="fichier" type="file" accept="video/*" multiple hidden>
+  <button id="nom" class="ecran" aria-haspopup="listbox" data-aide="La liste de tes vidéos ouvertes. Chacune garde son début et sa fin.">Exemple</button>
   <button id="comparer" data-aide="Garde le doigt appuyé pour revoir la vidéo sans symboles.">HOLD TO COMPARE</button>
 </header>
 <main>
@@ -27,24 +27,25 @@
     <button id="son" aria-pressed="false" data-aide="Écouter le son de la vidéo pendant l'aperçu. Le fichier enregistré a toujours le son.">SOUND</button>
   </div>
   <aside>
-    <h2>LEVEL</h2><div id="niveaux" class="trois"></div>
+    <h2>LEVEL</h2><div id="niveaux" class="trois"></div><div id="miens" class="trois"></div>
     <h2>COLOURS <span>ce qui devient symbole</span></h2><div id="couleurs"></div>
     <h2>SYMBOLS</h2><div id="reglages"></div>
     <h2>PART <span id="partie">toute la vidéo</span></h2>
     <div class="trois"><button id="debut" data-aide="La vidéo enregistrée commencera à cet instant.">START HERE</button><button id="fin" data-aide="La vidéo enregistrée finira à cet instant.">END HERE</button><button id="tout" data-aide="Garder toute la vidéo.">WHOLE VIDEO</button></div>
-    <button id="enregistrer" class="grand" disabled data-aide="Crée un fichier MP4 avec le son. Garde la page ouverte pendant ce temps.">SAVE VIDEO</button>
+    <div id="bas"><button id="enregistrer" class="grand" disabled data-aide="Crée un fichier MP4 avec le son. Garde la page ouverte pendant ce temps.">SAVE VIDEO</button><button id="toutes" class="grand" hidden data-aide="Enregistre toutes les vidéos ouvertes, l'une après l'autre, avec ces réglages.">SAVE ALL</button></div>
   </aside>
 </main>
 <footer>
   <p id="aide" class="ecran" role="status">Choisis une vidéo avec OPEN VIDEO. Elle reste sur ton appareil.</p>
-  <button id="annuler" disabled>UNDO</button><button id="refaire" disabled>REDO</button>
+  <button id="initial" data-aide="Remet tous les réglages du début. UNDO pour revenir.">RESET</button><button id="annuler" disabled>UNDO</button><button id="refaire" disabled>REDO</button>
   <div id="themes" role="group" aria-label="Couleur de l'interface"></div>
 </footer>
+<dialog id="choixvideo"><h2>VIDEOS</h2><div id="listevideos"></div><div class="trois"><button id="ajoutervideo">ADD VIDEOS</button><button id="fermerliste">CLOSE</button></div></dialog>
 <dialog id="sortie">
   <h2 id="titre">SAVING</h2>
   <p id="etat" role="status"></p>
   <div class="barre"><i id="avance"></i></div>
-  <video id="resultat" controls playsinline hidden></video>
+  <video id="resultat" controls playsinline hidden></video><div id="prets"></div>
   <div class="trois"><button id="partager" hidden>SHARE</button><button id="garder" class="allume" hidden>SAVE FILE</button><button id="fermer">CANCEL</button></div>
 </dialog>
 <script src="donnees.js"></script><script src="moteur.js"></script><script src="mediabunny.min.js"></script><script src="page.js"></script>

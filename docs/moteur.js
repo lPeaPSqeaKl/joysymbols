@@ -24,7 +24,7 @@ void main() { vec2 pas = vec2(cellule) / vec2(2., 4.), coin = floor(gl_FragCoord
   for (int j = 0; j < 5; j++) for (int i = 0; i < 5; i++) s += texture(source, (coin + (vec2(i, j) + .5) / 5. * pas) / vec2(sortie)).rgb;
   o = vec4(s / 25., 1.); }`,
   // 2 et 3. Part de chaque case qui a une des couleurs choisies, lissée dans le temps.
-  part: `uniform sampler2D points, avant; uniform float garde; uniform int combien; uniform vec4 ta[8], tb[8];
+  part: `uniform sampler2D points, avant; uniform float garde; uniform int combien; uniform vec4 ta[12], tb[12];
 float choisir(vec3 a) { float mx = max(a.r, max(a.g, a.b)), mn = min(a.r, min(a.g, a.b)), d = mx - mn + 1e-6;
   float t = mx == a.r ? (a.g - a.b) / d : mx == a.g ? 2. + (a.b - a.r) / d : 4. + (a.r - a.g) / d; t *= 60.; float s = d / (mx + 1e-6), m = 0.;
   for (int i = 0; i < combien; i++) { float c = (ta[i].x + ta[i].y) * .5, h = mod(t - c + 540., 360.) - 180. + c;
@@ -114,7 +114,7 @@ class Moteur {
     const g = this.g, P = this.P, T = this.tex; if (!this.c) return;
     g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, T.source); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, image);
     const saut = this.dernier === null || temps < this.dernier || temps - this.dernier > .5, garde = saut ? 0 : P.temps.garde ** ((temps - this.dernier) * 30);
-    this.dernier = temps; this.n = Math.round(temps * 30); this.cote = this.cote ? 0 : 1; const part = T['part' + this.cote], avant = T['part' + (1 - this.cote)], teintes = P.teintes.slice(0, 8), l = P.lettre, k = P.couleur;
+    this.dernier = temps; this.n = Math.round(temps * 30); this.cote = this.cote ? 0 : 1; const part = T['part' + this.cote], avant = T['part' + (1 - this.cote)], teintes = P.teintes.slice(0, 12), l = P.lettre, k = P.couleur;
     this.passe('points', T.points, { source: T.source });
     this.passe('part', part, { points: T.points, avant }, (g, u) => {
       g.uniform1f(u.garde, garde); g.uniform1i(u.combien, teintes.length); if (!teintes.length) return;

@@ -22,6 +22,7 @@ La vidéo est lue, transformée et enregistrée par le navigateur, sur l'apparei
 | `docs/` | la page, publiée par GitHub Pages |
 | `docs/moteur.js` | les règles, en WebGL2 |
 | `docs/donnees.js` | les trois niveaux et les planches de lettres |
+| `docs/horsligne.js` | garde la page sur l'appareil pour l'ouvrir sans internet |
 | `docs/page.js`, `docs/style.css` | l'écran, dans le style des plugins JOY |
 | `main.js`, `manifest.json` | le plugin Obsidian |
 
